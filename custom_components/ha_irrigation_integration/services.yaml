@@ -1,6 +1,9 @@
 start_watering:
   name: Start watering
   description: Request watering for an irrigation zone.
+  target:
+    device:
+      integration: ha_irrigation_integration
   fields:
     zone:
       name: Zone

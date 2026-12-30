@@ -38,6 +38,9 @@ class IrrigationSensor(SensorEntity):
         self._attr_name = name
         self._attr_native_unit_of_measurement = unit
         self._attr_unique_id = f"{coordinator.topic}_{key}"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, coordinator.topic)},
+        }
 
     @property
     def native_value(self):

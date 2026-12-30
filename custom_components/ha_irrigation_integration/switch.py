@@ -29,6 +29,9 @@ class IrrigationZoneSwitch(SwitchEntity):
         self.zone = zone
         self._attr_name = f"Zone {zone}"
         self._attr_unique_id = f"{coordinator.topic}_zone_{zone}"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, coordinator.topic)},
+        }
 
     @property
     def is_on(self) -> bool:

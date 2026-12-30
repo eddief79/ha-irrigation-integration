@@ -17,7 +17,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(topic)
             self._abort_if_unique_id_configured()
             return self.async_create_entry(
-                title="HA Irrigation Integration",
+                title=f"Irrigation controller ({topic})",
                 data={CONF_MQTT_TOPIC: topic},
             )
 

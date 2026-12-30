@@ -8,6 +8,7 @@ from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_MQTT_TOPIC, DOMAIN, SERVICE_START_WATERING
@@ -16,6 +17,7 @@ PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
 
 SERVICE_SCHEMA = vol.Schema(
     {
+        vol.Optional("device_id"): vol.Any(str, [str]),
         vol.Required("zone"): vol.All(vol.Coerce(int), vol.Range(min=1, max=6)),
         vol.Optional("target_type", default="none"): vol.In(["none", "volume", "time"]),
         vol.Optional("target_value", default=0): vol.All(
@@ -29,6 +31,34 @@ SERVICE_SCHEMA = vol.Schema(
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the integration."""
     hass.data.setdefault(DOMAIN, {})
+
+    async def handle_start_watering(call) -> None:
+        device_ids = call.data.get("device_id")
+        if isinstance(device_ids, str):
+            device_ids = [device_ids]
+        coordinators = _coordinators_for_devices(hass, device_ids)
+        if not coordinators:
+            raise ValueError("Select an irrigation controller")
+
+        request = {
+            "id": call.data.get("request_id") or str(uuid.uuid4()),
+            "zone": call.data["zone"],
+            "target_type": call.data["target_type"],
+            "target_value": call.data["target_value"],
+        }
+        for coordinator in coordinators:
+            await mqtt.async_publish(
+                hass,
+                f"{coordinator.topic}/set",
+                json.dumps({"request_watering": request}),
+            )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_START_WATERING,
+        handle_start_watering,
+        schema=SERVICE_SCHEMA,
+    )
     return True
 
 
@@ -38,28 +68,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = IrrigationCoordinator(hass, topic)
     await coordinator.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    coordinator.device_id = _async_create_device(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    async def handle_start_watering(call) -> None:
-        request = {
-            "id": call.data.get("request_id") or str(uuid.uuid4()),
-            "zone": call.data["zone"],
-            "target_type": call.data["target_type"],
-            "target_value": call.data["target_value"],
-        }
-        await mqtt.async_publish(
-            hass,
-            f"{topic}/set",
-            json.dumps({"request_watering": request}),
-        )
-
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_START_WATERING,
-        handle_start_watering,
-        schema=SERVICE_SCHEMA,
-    )
     return True
 
 
@@ -82,6 +93,7 @@ class IrrigationCoordinator:
         self.data: dict = {}
         self.listeners: list = []
         self._unsubscribe = None
+        self.device_id: str | None = None
 
     async def async_start(self) -> None:
         """Subscribe to the device state topic."""
@@ -112,3 +124,40 @@ class IrrigationCoordinator:
         self.data = payload
         for update_callback in list(self.listeners):
             update_callback()
+
+
+def _async_create_device(hass: HomeAssistant, entry: ConfigEntry) -> str:
+    """Create or update the Home Assistant device for this controller."""
+    registry = dr.async_get(hass)
+    topic = entry.data[CONF_MQTT_TOPIC]
+    device = registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, topic)},
+        name=f"Irrigation controller ({topic})",
+        manufacturer="Open Irrigation",
+        model="IrrigationESP32-6Z",
+    )
+    return device.id
+
+
+def _coordinators_for_devices(
+    hass: HomeAssistant, device_ids: list[str] | None
+) -> list[IrrigationCoordinator]:
+    """Resolve selected devices to configured controller coordinators."""
+    entries = hass.data[DOMAIN]
+    coordinators = [
+        coordinator
+        for coordinator in entries.values()
+        if isinstance(coordinator, IrrigationCoordinator)
+    ]
+    if not device_ids:
+        if len(coordinators) > 1:
+            raise ValueError("Select an irrigation controller")
+        return coordinators
+
+    selected = set(device_ids)
+    return [
+        coordinator
+        for coordinator in coordinators
+        if coordinator.device_id in selected
+    ]
