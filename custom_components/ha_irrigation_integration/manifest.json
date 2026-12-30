@@ -4,7 +4,8 @@
   "codeowners": ["@eddief79"],
   "config_flow": true,
   "documentation": "https://github.com/eddief79/ha-irrigation-integration",
-  "iot_class": "local_polling",
+  "dependencies": ["mqtt"],
+  "iot_class": "local_push",
   "issue_tracker": "https://github.com/eddief79/ha-irrigation-integration/issues",
   "version": "0.1.0"
 }

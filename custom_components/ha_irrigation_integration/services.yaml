@@ -1,0 +1,30 @@
+start_watering:
+  name: Start watering
+  description: Request watering for an irrigation zone.
+  fields:
+    zone:
+      name: Zone
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          max: 6
+          mode: box
+    target_type:
+      name: Target type
+      default: none
+      selector:
+        select:
+          options:
+            - none
+            - volume
+            - time
+    target_value:
+      name: Target value
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
