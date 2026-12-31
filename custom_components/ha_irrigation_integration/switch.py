@@ -40,20 +40,12 @@ class IrrigationZoneSwitch(SwitchEntity):
         return str(value).lower() in ("on", "true", "open")
 
     async def async_turn_on(self, **kwargs) -> None:
-        """Turn on the irrigation zone."""
-        await mqtt.async_publish(
-            self.coordinator.hass,
-            f"{self.coordinator.topic}/set",
-            json.dumps({f"state_zone_{self.zone}": "ON"}),
-        )
+        """Ignore attempts to turn on the valve from Home Assistant."""
+        return
 
     async def async_turn_off(self, **kwargs) -> None:
-        """Turn off the irrigation zone."""
-        await mqtt.async_publish(
-            self.coordinator.hass,
-            f"{self.coordinator.topic}/set",
-            json.dumps({f"state_zone_{self.zone}": "OFF"}),
-        )
+        """Ignore attempts to turn off the valve from Home Assistant."""
+        return
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to coordinator updates."""

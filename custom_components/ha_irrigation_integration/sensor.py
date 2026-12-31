@@ -13,6 +13,13 @@ SENSORS = (
     ("irrigation_error", "Irrigation error", None),
     ("irrigation_state", "Irrigation state", None),
     ("active_zone", "Active zone", None),
+    ("zone_volume_l_zone_1", "Zone 1 volume", "L"),
+    ("zone_volume_l_zone_2", "Zone 2 volume", "L"),
+    ("zone_volume_l_zone_3", "Zone 3 volume", "L"),
+    ("zone_volume_l_zone_4", "Zone 4 volume", "L"),
+    ("zone_volume_l_zone_5", "Zone 5 volume", "L"),
+    ("zone_volume_l_zone_6", "Zone 6 volume", "L"),
+    ("last_cycle_volume_l", "Last cycle volume", "L"),
 )
 
 

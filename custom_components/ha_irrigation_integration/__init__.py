@@ -2,6 +2,7 @@
 
 import json
 import uuid
+import logging
 
 import voluptuous as vol
 from homeassistant.components import mqtt
@@ -11,7 +12,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_MQTT_TOPIC, DOMAIN, SERVICE_START_WATERING
+from .const import (
+    CONF_MQTT_TOPIC,
+    DOMAIN,
+    EVENT_REQUEST_RESULT,
+    SERVICE_START_WATERING,
+)
+
+_LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
 
@@ -94,6 +102,7 @@ class IrrigationCoordinator:
         self.listeners: list = []
         self._unsubscribe = None
         self.device_id: str | None = None
+        self._last_request_result_id: str | None = None
 
     async def async_start(self) -> None:
         """Subscribe to the device state topic."""
@@ -122,6 +131,30 @@ class IrrigationCoordinator:
         except (TypeError, ValueError):
             return
         self.data = payload
+
+        request_result = payload.get("request_result")
+
+        if isinstance(request_result, dict):
+            request_id = request_result.get("id")
+
+            if request_id and request_id != self._last_request_result_id:
+                self._last_request_result_id = request_id
+
+                _LOGGER.warning(
+                    "Irrigation request result received: %s", request_result
+                )
+
+                self.hass.add_job(
+                    self.hass.bus.async_fire,
+                    EVENT_REQUEST_RESULT,
+                    {
+                        "request_id": request_id,
+                        "zone": request_result.get("zone"),
+                        "status": request_result.get("status"),
+                        "rejection_reason": request_result.get("rejection_reason"),
+                    },
+                )
+
         for update_callback in list(self.listeners):
             update_callback()
 
