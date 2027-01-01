@@ -16,6 +16,7 @@ from .const import (
     CONF_MQTT_TOPIC,
     DOMAIN,
     EVENT_REQUEST_RESULT,
+    EVENT_WATERING_FINISHED,
     SERVICE_START_WATERING,
 )
 
@@ -103,6 +104,7 @@ class IrrigationCoordinator:
         self._unsubscribe = None
         self.device_id: str | None = None
         self._last_request_result_id: str | None = None
+        self._last_watering_finished_id: str | None = None
 
     async def async_start(self) -> None:
         """Subscribe to the device state topic."""
@@ -152,6 +154,30 @@ class IrrigationCoordinator:
                         "zone": request_result.get("zone"),
                         "status": request_result.get("status"),
                         "rejection_reason": request_result.get("rejection_reason"),
+                    },
+                )
+        
+        if payload.get("action") == "watering_finished":
+            request_id = payload.get("request_id")
+
+            if request_id and request_id != self._last_watering_finished_id:
+                self._last_watering_finished_id = request_id
+
+                _LOGGER.warning(
+                    "Irrigation watering finished received: %s",
+                    payload,
+                )
+
+                self.hass.add_job(
+                    self.hass.bus.async_fire,
+                    EVENT_WATERING_FINISHED,
+                    {
+                        "request_id": request_id,
+                        "zone": payload.get("zone"),
+                        "status": payload.get("status"),
+                        "abort_reason": payload.get("abort_reason"),
+                        "duration_min": payload.get("duration_min"),
+                        "volume_l": payload.get("volume_l"),
                     },
                 )
 
