@@ -18,6 +18,7 @@ from .const import (
     EVENT_REQUEST_RESULT,
     EVENT_WATERING_FINISHED,
     SERVICE_START_WATERING,
+    SERVICE_STOP_WATERING,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,10 +63,38 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 json.dumps({"request_watering": request}),
             )
 
+    async def handle_stop_watering(call) -> None:
+        device_ids = call.data.get("device_id")
+        if isinstance(device_ids, str):
+            device_ids = [device_ids]
+
+        coordinators = _coordinators_for_devices(hass, device_ids)
+        if not coordinators:
+            raise ValueError("Select an irrigation controller")
+
+        request = {
+            "id": call.data.get("request_id") or str(uuid.uuid4()),
+            "zone": call.data["zone"],
+        }
+
+        for coordinator in coordinators:
+            await mqtt.async_publish(
+                hass,
+                f"{coordinator.topic}/set",
+                json.dumps({"request_stop_watering": request}),
+            )
+
     hass.services.async_register(
         DOMAIN,
         SERVICE_START_WATERING,
         handle_start_watering,
+        schema=SERVICE_SCHEMA,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_STOP_WATERING,
+        handle_stop_watering,
         schema=SERVICE_SCHEMA,
     )
     return True
@@ -142,7 +171,7 @@ class IrrigationCoordinator:
             if request_id and request_id != self._last_request_result_id:
                 self._last_request_result_id = request_id
 
-                _LOGGER.warning(
+                _LOGGER.debug(
                     "Irrigation request result received: %s", request_result
                 )
 
@@ -163,7 +192,7 @@ class IrrigationCoordinator:
             if request_id and request_id != self._last_watering_finished_id:
                 self._last_watering_finished_id = request_id
 
-                _LOGGER.warning(
+                _LOGGER.debug(
                     "Irrigation watering finished received: %s",
                     payload,
                 )
